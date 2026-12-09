@@ -1,0 +1,5 @@
+{"8":{
+"8.2":{"announcement":true,"tags":["security"],"date":"19 Nov 2026","source":[{"filename":"php-8.2.36.tar.gz","name":"PHP 8.2.36 (tar.gz)","date":"19 Nov 2026"}],"version":"8.2.36"},
+"8.3":{"announcement":true,"tags":["security"],"date":"19 Nov 2026","source":[{"filename":"php-8.3.37.tar.gz","name":"PHP 8.3.37 (tar.gz)","date":"19 Nov 2026"}],"version":"8.3.37"},
+"8.4":{"announcement":true,"tags":["security"],"date":"19 Nov 2026","source":[{"filename":"php-8.4.28.tar.gz","name":"PHP 8.4.28 (tar.gz)","date":"19 Nov 2026"}],"version":"8.4.28"},
+"8.5":{"announcement":true,"tags":["security"],"date":"19 Nov 2026","source":[{"filename":"php-8.5.13.tar.gz","name":"PHP 8.5.13 (tar.gz)","date":"19 Nov 2026"}],"version":"8.5.13"}}}

@@ -62,6 +62,7 @@ Private and local hosts are refused. Nothing is crawled or probed.
 
 - `src/index.js`   worker: fetch chain, signal extraction, evaluation, agent prompt builder
 - `public/index.html` UI: bulk input, filters, details, CSV/JSON export, generic prompts
+- `test/harness.mjs` + `test/fixtures/`  `npm test`: verdict tests, offline, against a fixed snapshot of the php.net / endoflife.date / Retire.js / wordpress.org data and a frozen clock. When PHP ships a release nothing breaks; to follow it, update the snapshot and the expected patch counts in the harness.
 - `wrangler.toml`
 
 ## MCP

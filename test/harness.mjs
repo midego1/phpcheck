@@ -1,9 +1,32 @@
-// Verdict tests: stub fetch for fake hosts (php.net/endoflife.date go through for real), call the worker, assert verdicts. Run: npm test
+// Verdict tests: stub fetch for fake hosts AND for every external data source (php.net, endoflife.date,
+// Retire.js, wordpress.org) from a fixed snapshot in test/fixtures, call the worker, assert verdicts.
+// Offline and deterministic: a new PHP release must not change the outcome. To track a new release in
+// the tests, edit the snapshot (and the expectations below), never fetch live data. Run: npm test
+import { readFileSync } from 'node:fs';
 let fail = 0;
-const realFetch = globalThis.fetch;
+// Freeze the clock so branch end-of-life checks do not drift either (the snapshot is "as of" this day).
+const FROZEN_NOW = Date.parse('2026-11-24T12:00:00Z');
+const RealDate = Date;
+globalThis.Date = class extends RealDate {
+  constructor(...a) { a.length ? super(...a) : super(FROZEN_NOW); }
+  static now() { return FROZEN_NOW; }
+};
+const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url);
+const external = new Map([
+  ['https://www.php.net/releases/active.php', 'php-net-active.json'],
+  ['https://endoflife.date/api/php.json', 'endoflife-php.json'],
+  ['https://endoflife.date/api/nginx.json', 'endoflife-nginx.json'],
+  ['https://endoflife.date/api/apache-http-server.json', 'endoflife-apache-http-server.json'],
+  ['https://raw.githubusercontent.com/RetireJS/retire.js/master/repository/jsrepository-v4.json', 'retire-jsrepository.json'],
+  ['https://api.wordpress.org/core/version-check/1.7/', 'wordpress-version-check.json'],
+  ['https://api.wordpress.org/plugins/info/1.0/contact-form-7.json', 'wordpress-plugin-contact-form-7.json'],
+]);
+const unexpectedFetches = [];
 globalThis.caches = { default: { match: async () => null, put: async () => {} } };
+// "Latest" fixtures take their version from the snapshot, so they stay in step with it.
+const snapshot = JSON.parse(readFileSync(fixture('php-net-active.json'), 'utf8'))['8'];
 const canned = {
-  'latest.example':   { status: 200, headers: { 'x-powered-by': 'PHP/8.4.27', server: 'nginx' } },
+  'latest.example':   { status: 200, headers: { 'x-powered-by': 'PHP/' + snapshot['8.4'].version, server: 'nginx' } },
   'outdated.example': { status: 200, headers: { 'x-powered-by': 'PHP/8.4.24', server: 'Apache/2.4.62' } },
   'eol.example':      { status: 200, headers: { 'x-powered-by': 'PHP/8.1.30', server: 'Apache' } },
   'distro.example':   { status: 200, headers: { server: 'Apache/2.4.58 (Ubuntu)', 'x-powered-by': 'PHP/8.3.6-0ubuntu0.24.04.5' } },
@@ -11,7 +34,7 @@ const canned = {
   'cookie.example':   { status: 200, headers: { 'set-cookie': 'PHPSESSID=abc; path=/', server: 'nginx' } },
   'redirect.example': { status: 301, headers: { location: 'https://www.redirect.example/', 'x-powered-by': 'PHP/8.3.35' } },
   'www.redirect.example': { status: 200, headers: { server: 'cloudflare' } },
-  'headonly.example': { status: 405, headers: { server: 'nginx' }, get: { status: 200, headers: { 'x-powered-by': 'PHP/8.5.12' } } },
+  'headonly.example': { status: 405, headers: { server: 'nginx' }, get: { status: 200, headers: { 'x-powered-by': 'PHP/' + snapshot['8.5'].version } } },
   'body.example':     { status: 200, headers: { server: 'nginx' }, body: '<html><head><meta name="generator" content="WordPress 6.9"></head><body><a href="/index.php?x=1">x</a></body></html>' },
   'old.example':      { status: 200, headers: { 'x-powered-by': 'PHP/5.6.40' } },
   'nextjs.example':   { status: 200, headers: { server: 'Vercel', 'x-vercel-id': 'ams1::abc', 'x-powered-by': 'Next.js' }, body: '<html><head><script src="/_next/static/chunks/main.js"></script></head></html>' },
@@ -22,8 +45,14 @@ const canned = {
 };
 globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url;
-  const host = new URL(url).hostname;
-  if (!(host in canned)) return realFetch(input, init);
+  const u = new URL(url);
+  const host = u.hostname;
+  if (!(host in canned)) {
+    const file = external.get(u.origin + u.pathname);
+    if (file) return new Response(readFileSync(fixture(file)), { status: 200, headers: { 'content-type': 'application/json' } });
+    unexpectedFetches.push(url); // never reach the network; reported and failed at the end
+    return new Response('', { status: 599 });
+  }
   let c = canned[host];
   if (init.method === 'GET' && c.get) c = c.get;
   return new Response(init.method === 'GET' ? c.body || '' : null, { status: c.status, headers: c.headers });
@@ -81,6 +110,18 @@ for (const r of data.results) {
   if (!ok) fail++;
   console.log((ok ? 'PASS' : 'FAIL'), r.input.padEnd(20), r.verdict.padEnd(16), r.php.version || '-', '| behind:', r.comparison?.patchesBehind ?? '-', '| adv:', r.advisories.map(a => a.id).join(',') || '-', '|', r.findings[0]?.text.slice(0, 90));
 }
+// Patch count and advisories, not just the verdict (values follow from the fixed snapshot: 8.4.28, 8.5.13, 8.3.37)
+const byInput = (h) => data.results.find(r => r.input === h);
+const advIds = (h) => byInput(h).advisories.map(a => a.id).join(',');
+for (const [name, ok] of [
+  ['release data comes from the fixed snapshot', data.releases.branches['8.4']?.latest === '8.4.28' && data.releases.branches['8.5']?.latest === '8.5.13' && data.releases.sources.phpnet && data.releases.sources.endoflife],
+  ['latest.example: 0 patches behind, no advisories', byInput('latest.example').comparison.patchesBehind === 0 && advIds('latest.example') === ''],
+  ['headonly.example: 0 patches behind, no advisories', byInput('headonly.example').comparison.patchesBehind === 0 && advIds('headonly.example') === ''],
+  ['outdated.example: 4 patches behind 8.4.28, advisory PHP-2026-10-21', byInput('outdated.example').comparison.patchesBehind === 4 && advIds('outdated.example') === 'PHP-2026-10-21'],
+  ['redirect.example: 2 patches behind 8.3.37, advisory PHP-2026-10-21', byInput('redirect.example').comparison.patchesBehind === 2 && advIds('redirect.example') === 'PHP-2026-10-21'],
+  ['no request left the test run unstubbed', unexpectedFetches.length === 0],
+]) { if (!ok) fail++; console.log(ok ? 'PASS' : 'FAIL', name); }
+if (unexpectedFetches.length) console.log('unstubbed fetches:', [...new Set(unexpectedFetches)].join(', '));
 // Security enrichment assertions
 const wp = data.results.find(r => r.input === 'wp.example');
 const sec = data.results.find(r => r.input === 'secure.example');

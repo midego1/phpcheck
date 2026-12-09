@@ -1,0 +1,6 @@
+{"jquery":{"extractors":{"uri":["/(§§version§§)/jquery(\\.min)?\\.js"],"filename":["jquery-(§§version§§)(\\.min)?\\.js"]},
+"vulnerabilities":[
+{"below":"1.9.0","atOrAbove":"1.2.1","severity":"medium","identifiers":{"summary":"fixture: script tags with whitespace in the closing tag","CVE":["CVE-2020-7656"]},"info":["https://nvd.nist.gov/vuln/detail/CVE-2020-7656"]},
+{"below":"1.12.0","atOrAbove":"1.4.0","severity":"medium","identifiers":{"summary":"fixture: cross-domain ajax request","CVE":["CVE-2015-9251"]},"info":["https://nvd.nist.gov/vuln/detail/CVE-2015-9251"]},
+{"below":"3.5.0","severity":"medium","identifiers":{"summary":"fixture: htmlPrefilter XSS","CVE":["CVE-2020-11022"]},"info":["https://nvd.nist.gov/vuln/detail/CVE-2020-11022"]},
+{"below":"3.4.0","severity":"medium","identifiers":{"summary":"fixture: prototype pollution in extend","CVE":["CVE-2019-11358"]},"info":["https://nvd.nist.gov/vuln/detail/CVE-2019-11358"]}]}}
