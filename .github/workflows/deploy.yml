@@ -9,22 +9,29 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
-concurrency: deploy
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: main
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
       - name: Restore last vulnerability index
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: public/vuln
           key: vuln-index-${{ github.run_id }}
@@ -34,7 +41,7 @@ jobs:
           WORDFENCE_KEY: ${{ secrets.WORDFENCE_KEY }}
         run: node scripts/build-vuln-index.mjs --max-age-hours ${{ github.event_name == 'schedule' && '0' || '20' }}
       - name: Save vulnerability index
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: public/vuln
           key: vuln-index-${{ github.run_id }}
