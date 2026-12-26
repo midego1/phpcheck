@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Keeps the pinned actions fresh: one pull request a week for all of them.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
